@@ -117,23 +117,41 @@ public class Clinic implements HasMenu {
 				checkIn();
 			} else if (choice == 3) {
 				addNote();
+			} else if (choice == 4){
+				listPatients();
 			} else {
 				System.out.println("Not a valid choice");
 			} // end if
 			choice = nurse.menu();
 		} // end while
 	} // end startNurse
-	
+
+	// search patients by name, returns the id or -1 if not found
+	public int findPatientId(String name){
+		int result = -1;
+		for (Patient p: patients){
+			if (p.getName().equalsIgnoreCase(name)){
+				result = p.getId();
+			} // end if
+		} // end for
+		return result;
+	} // end findPatientId
+
 	// ask for patient id and slot, give back that appointment or null
 	public Appointment pickAppointment(){
 		appointments.printAll();
-		System.out.print("Patient id: ");
+		System.out.print("Patient name or id: ");
+		String who = input.nextLine();
 		int pid = -1;
 		try {
-			pid = Integer.parseInt(input.nextLine());
+			pid = Integer.parseInt(who);
 		} catch (Exception e){
-			pid = -1;
+			pid = findPatientId(who);
 		} // end try
+		if (pid == -1){
+			System.out.println("No patient named " + who);
+			return null;
+		} // end if
 		System.out.print("Slot (like 2026-12-01 9:00): ");
 		String slot = input.nextLine();
 		Appointment appt = appointments.find(pid, slot);

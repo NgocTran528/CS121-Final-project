@@ -1,15 +1,24 @@
 CS121 Final project proposal 
 
 ## Purpose
-This project is to show what I learned in CS121 including object oriented programming with inheritance, polymorphism, and encapsulation, an interface, an abstract class, a data structure I wrote myself (a linked list), and saving data with object serialization.
+This project is to show what I learned in CS121 including object oriented programming with inheritance, polymorphism, and encapsulation, an interface, an abstract class, a data structure I wrote myself (a linked list), saving data with object serialization, and reading data from an API with JSON and GSON.
 
 ## Overview
-Clinic manager is a text based program that runs a small doctor's office. It keeps track of patient, doctors, and appointments. A staff member logs in to add patients and doctors, book appointments, and view the schedule. A nurse logs in to check patients in when they arrive and add a note from the visit. A patience logs in to see their own appointments, book a new one, or cancel one. All the data is saved to a file when the program exits and loaded back when it starts, so nothing is lost between runs.i
+Clinic manager is a text based program that runs a small doctor's office. It keeps track of patient, doctors, and appointments. A staff member logs in to add patients and doctors, book appointments, and view the schedule. A nurse logs in to check patients in when they arrive and add a note from the visit. A patience logs in to see their own appointments, book a new one, or cancel one. The doctors' open hours come from an API (a schedules.json file on GitHub). When a patient books, the program shows only the slots that nobody has taken yet. All the data is saved to a file when the program exits and loaded back when it starts, so nothing is lost between runs.
 
 ## Intended users
 **Staff**: the receptionist who manages the patient and doctor lists and the schedule.
-**Nurse**: checks patients in and records a note for each visit.
-**Patient**: a person who comes to the clinic. Can only see and change their own appointments.
+**Nurse**: checks patients in (by name or id) and records a note for each visit.
+**Patient**: a person who comes to the clinic. Can only see, book, and cancel their own appointments.
+**Doctor**: does not log in. Their open hours are in schedules.json (the API).
+
+## Login credentials
+| Role | Name | PIN |
+|------|------|-----|
+| Staff | `staff` | `1111` |
+| Nurse | `nurse` | `2222` |
+| Patient | `Alice` | `1234` |
+| Patient | `Bob` | `5678` |
 
 ## Problems it solves
 - Keeps patient and doctor information in one place
@@ -17,9 +26,10 @@ Clinic manager is a text based program that runs a small doctor's office. It kee
 - Lets the nurse mark who has arrived and what happened at the visit
 - Lets patients book and cancel without calling the office
 - Does not lose data when the program closes
+- No double booking: a slot disappears as soon as somebody takes it
 
 ## Technology
-Java, command line only. Uses an interface (HasMenu), an abstract class (Person), an ArrayList for patients and doctors, a linked liust written by hand for appointments, and object serialization for saving. No outside libraries. Build with a makefile.
+Java, command line only. Uses an interface (HasMenu), an abstract class (Person), an ArrayList for patients and doctors, a linked list written by hand for appointments, and object serialization for saving, and Gson 2.8.9 to read the doctor schedules from an API. The API is my own schedules.json file on GitHub, read through its raw link. Build with a makefile.
 
 ## Use case
 ```
@@ -32,7 +42,7 @@ Clinic Menu
 
 Action: 1
 User name: staff
-PIN: 0000
+PIN: 1111
 Login successful
 
 Staff Menu
@@ -66,7 +76,7 @@ Clinic Menu
 
 Action: 2
 User name: nurse
-PIN: 0000
+PIN: 2222
 Login successful
 
 Nurse Menu
@@ -87,7 +97,7 @@ Clinic Menu
 
 Action: 3
 User name: Alice
-PIN: 1111
+PIN: 1234
 Login successful
 
 Patient Menu
@@ -98,116 +108,141 @@ Patient Menu
 3) Cancel appointment 
 
 Action: 1
-12/01/2026: Dr. Jones - checkup (checked in)
+12/01/2026: Dr. Smith - checkup (checked in)
 ```
 
 ## Data design
 **Person**: name, ID, PIN. Shared by everyone who logs in
-**Patient**: a Person plus a date of birth
-**Doctor**: a Person plus a specialty
-**Nurse**: a Person with the nurse menu
-**Staff**: a Person with the staff menu
-**Appointment**: patientID, doctorID, date, reason, checked in flag, note
-**AppointmentNode / AppointmentList**: a linked list of appointments so new ones can be added, found, and removed.
-**Clinic**: owns an ArrayList of patients, and ArrayList of doctors, the AppointmentList, one Staff, and one Nurse. Saves and loads with serialization.
+**Patient / Nurse / Staff**: a Person with its own menu and getReport
+**Doctor**: a Person, not used for login
+**Appointment**: patientID, patientName, doctorID, doctorName, slot, reason, checkedIn, note
+**AppointmentNode / AppointmentList**: a linked list of appointments with add, find, isTaken, remove, printAll, printForPatient.
+**DoctorSchedule**: doctorId, name, slots[] same shape as one doctor in the JSON
+**ScheduleList**: doctors[] same shape as the top of the JSON
+**Clinic**: owns an ArrayList of patients, the AppointmentList, the ScheduleList, one Staff, and one Nurse. Loads schedules from the API, saves and loads with serialization.
 
 ## UML
-``` mermaid
+```mermaid
 classDiagram
 direction TB
     class HasMenu {
         <<interface>>
-        + String menu()
-        + void start()
+        +menu() int
+        +start() void
     }
     
     class Person {
         <<abstract>>
-        # String name
-        # int id
-        # String PIN
-        + boolean login()
-        + boolean login(String name, String pin)
-        + String getName()
-        + int getId()
-        + void setPIN(String pin)
-        + String getReport()*
+        #String name
+        #int id
+        #String PIN
+        +login() boolean
+        +login(name, pin) boolean
+        +getName() String
+        +getId() int
+        +setPIN(pin) void
+        +getReport()* String
     }
     
     class Patient {
-        # String birthDate
-        + Patient(String name, int id, String pin, String birthDate)
-        + String menu()
-        + void start()
-        + String getReport()
+        +menu() int
+        +start() void
+        +getReport() String
     }
     
     class Doctor {
-        # String specialty
-        + Doctor(String menu, int id, String pin, String specialty)
-        + String menu()
-        + void start()
-        + String getReport()
+        +menu() String
+        +start() void
+        +getReport() String
     }
 
     class Nurse {
-        + Staff()
-        + String menu()
-        + void start()
-        + String getReport()
+        +menu() String
+        +start() void
+        +getReport() String
+    }
+    
+    class Staff {
+        +menu() int
+        +start() void
+        +getReport String
     }
 
     class Appointment {
-        # int patientId
-        # int doctocId
-        # String date
-        # String reason
-        # boolean checkedIn
-        # String note
-        + Appointment(int patientId, int doctorId, String date, String reason)
-        + int getPatientId()
-        + int getDoctorId()
-        + String getDate()
-        + void setCheckedIn(boolean c)
-        + void setNote(String n)
-        + String toString()
+        -int patientId
+        -String patientName
+        -int doctocId
+        -String doctorName
+        -String slot
+        -String reason
+        -boolean checkedIn
+        -String note
+        +getPatientId() int
+        +getDoctorId() int
+        +getDate() String
+        +checkin() void
+        +setNote(note) void
+        +toString() String
     }
 
     class AppointmentNode {
-        # Appointment data
-        # AppointmentNode next
-        + AppointmentNode(Appointment a)
+        -Appointment data
+        -AppointmentNode next
+        +getData() Appointment
+        +getNext() AppointmentNode
+        +setNext(node) void
     }
 
     class AppointmentList {
-        # AppointmentNode head
-        + void add(Appointment a)
-        + void remove(int patientId, String date)
-        + Appointment find(int patientId, String date)
-        + void printAll()
-        + void printForPatient(int patientId)
+        -AppointmentNode head
+        +add(appt) add
+        +isTaken(doctorId, slot) boolean
+        +find(patientId, slot) Appointment
+        +remove(patientId, slot) boolean
+        +printAll() void
+        +printForPatient(patientId) int
+    }
+
+    class DoctorSchedule {
+        +int doctorId
+        +String name
+        +String[] slots
+        +toString() String
+    }
+    
+    class ScheduleList {
+        +DoctorSchedule[] doctors
+        +findDoctor(id) DoctorSchedule
+        +printAll() void
     }
 
     class Clinic {
-        # Staff staff
-        # Nurse nurse
-        # ArrayList~Patient~ patients
-        # ArrayList~Doctor~ doctors
-        # Appointment List appointments
-        + main()
-        + Clinic()
-        + String menu()
-        + void start()
-        + void startStaff()
-        + void startNurse()
-        + void loginAsPatient()
-        + void addPatient()
-        + void addDoctor()
-        + void bookAppointment()
-        + void checkIn()
-        + void addNote()
-        + void saveData()
-        + void loadData()
+        -Staff staff
+        -Nurse nurse
+        -ArrayList~Patient~ patients
+        -Appointment List appointments
+        -ScheduleList schedules
+        +main(args)$ void
+        +menu() int
+        +start() void
+        +startStaff() void
+        +listPatients() void
+        +addPatient() void
+        +startNurse() void
+        +findPatientId(name) int
+        +pickAppointment() Appointment
+        +checkin() void
+        +addNote() void
+        +loginAsPatient() void
+        +startPatient(p) void
+        +bookAppointment() void
+        +cancelAppointment(p) void
+        +readStringFromURL(query) String
+        +parseSchedules(json) ScheduleList
+        +loadSchedules() void
+        +sampleSchedules() ScheduleList
+        +saveData() void
+        +loadData() void
     }
 
     HasMenu <|.. Person
@@ -218,20 +253,25 @@ direction TB
     Person <|-- Staff
     Clinic o-- Staff
     Clinic o-- Nurse
-    Clinic o-- Patient
-    Clinic o-- Doctor
+    Clinic o-- Patient: ArrayList
+    Clinic *-- AppointmentList
+    Clinic *-- ScheduleList
     Clinic o-- AppointmentList
     AppointmentList o-- AppointmentNode
-    Appointment o-- Appoint
+    AppointmentNode o-- Appointment
+    AppointmentNode --> AppointmentNode: next
+    ScheduleList o-- DoctorSchedule
 ```
 
 ## OOP checklist
-- Inheritance: Patient, Doctor, Staff, entend Person
+- Inheritance: Patient, Doctor, Staff, extend Person
 - Polymorphism: getReport() and menu() are different in each subclass
 - Encapsulation: all fields protected, getters and setters
 - Abstraction: HasMenu interface, Person abstract class
 - Aggregation: Clinic holds lists of the other classes
 - Data structures: ArrayList and a linked list written by hand
+- Composition: Clinic owns its AppointmnetList
+- API: schedules read from a URL and parsed with Gson
 
 ## Milestones
 1. Proposal and UML approved
@@ -242,7 +282,8 @@ direction TB
 6. Nurse login and nurse menu: check in, add note
 7. Patient login and patient menu
 8. Save and load with serialization
-9. Extras if time: cancel appointment, sor schedule by date, search by doctor
+9. API: schedules.json + Gson, book only open slots
+10. Nurse can look up a patient by name
 
 ## Algorithm
 
